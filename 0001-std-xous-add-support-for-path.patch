@@ -1,7 +1,7 @@
-From 2383aa8b223fc7130b7695ef6a73f86a5082075f Mon Sep 17 00:00:00 2001
+From 12605f75939ec4ad8d1c2e980540b2db2e99552a Mon Sep 17 00:00:00 2001
 From: Sean Cross <sean@osdyne.com>
 Date: Tue, 6 Aug 2024 22:45:31 +0800
-Subject: [PATCH 1/3] std: xous: add support for path
+Subject: [PATCH 1/4] std: xous: add support for path
 
 Add support for the Xous-specific path implementation.
 
@@ -10,8 +10,8 @@ Signed-off-by: Sean Cross <sean@xobs.io>
  library/std/src/os/xous/mod.rs   |   1 +
  library/std/src/os/xous/path.rs  |  40 +++++
  library/std/src/sys/path/mod.rs  |   4 +
- library/std/src/sys/path/xous.rs | 248 +++++++++++++++++++++++++++++++
- 4 files changed, 293 insertions(+)
+ library/std/src/sys/path/xous.rs | 253 +++++++++++++++++++++++++++++++
+ 4 files changed, 298 insertions(+)
  create mode 100644 library/std/src/os/xous/path.rs
  create mode 100644 library/std/src/sys/path/xous.rs
 
@@ -74,7 +74,7 @@ index 00000000000..5a8212e6cd4
 +    }
 +}
 diff --git a/library/std/src/sys/path/mod.rs b/library/std/src/sys/path/mod.rs
-index bbb7577e186..5fbd27476ad 100644
+index bd7a499e131..6148f4d25c7 100644
 --- a/library/std/src/sys/path/mod.rs
 +++ b/library/std/src/sys/path/mod.rs
 @@ -35,6 +35,10 @@ pub const fn is_sep_byte(b: u8) -> bool {
@@ -90,10 +90,10 @@ index bbb7577e186..5fbd27476ad 100644
          mod windows_prefix;
 diff --git a/library/std/src/sys/path/xous.rs b/library/std/src/sys/path/xous.rs
 new file mode 100644
-index 00000000000..f297576179c
+index 00000000000..558ad1983e6
 --- /dev/null
 +++ b/library/std/src/sys/path/xous.rs
-@@ -0,0 +1,248 @@
+@@ -0,0 +1,253 @@
 +use crate::ffi::OsStr;
 +use crate::io;
 +use crate::path::{Path, PathBuf, Prefix};
@@ -117,6 +117,11 @@ index 00000000000..f297576179c
 +pub const MAIN_SEP_STR: &str = "/";
 +pub const MAIN_SEP: char = '/';
 +pub const ALLOWED_SEP: &[char] = &['/', ':'];
++
++#[inline]
++pub fn with_native_path<T>(path: &Path, f: &dyn Fn(&Path) -> io::Result<T>) -> io::Result<T> {
++    f(path)
++}
 +
 +/// Make a POSIX path absolute without changing its semantics.
 +pub(crate) fn absolute(path: &Path) -> io::Result<PathBuf> {

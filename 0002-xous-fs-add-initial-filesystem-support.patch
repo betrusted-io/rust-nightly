@@ -1,22 +1,22 @@
-From 377cfe2abd025ace201bc35211b481e90a14b067 Mon Sep 17 00:00:00 2001
+From e7ec019a5f02be2a85c3b4e7d306d3bbc6d98d42 Mon Sep 17 00:00:00 2001
 From: Sean Cross <sean@osdyne.com>
 Date: Tue, 6 Aug 2024 22:45:11 +0800
-Subject: [PATCH 2/3] xous: fs: add initial filesystem support
+Subject: [PATCH 2/4] xous: fs: add initial filesystem support
 
 This also adds senres, which is a method for sending and receiving structs.
 It is a cut-down version of rkyv and similar modules.
 
 Signed-off-by: Sean Cross <sean@xobs.io>
 ---
- library/std/src/os/xous/fs.rs            |  33 ++
+ library/std/src/os/xous/fs.rs            |  33 +
  library/std/src/os/xous/mod.rs           |   2 +
  library/std/src/os/xous/services.rs      |   3 +
  library/std/src/os/xous/services/pddb.rs |  88 +++
  library/std/src/sys/fs/mod.rs            |   4 +
- library/std/src/sys/fs/xous.rs           | 714 +++++++++++++++++++++++
+ library/std/src/sys/fs/xous.rs           | 728 +++++++++++++++++++++++
  library/std/src/sys/fs/xous/senres.rs    | 636 ++++++++++++++++++++
  library/std/src/sys/path/xous.rs         |   7 +-
- 8 files changed, 1481 insertions(+), 6 deletions(-)
+ 8 files changed, 1495 insertions(+), 6 deletions(-)
  create mode 100644 library/std/src/os/xous/fs.rs
  create mode 100644 library/std/src/os/xous/services/pddb.rs
  create mode 100644 library/std/src/sys/fs/xous.rs
@@ -184,10 +184,10 @@ index 00000000000..f8459b5bac9
 +    cid
 +}
 diff --git a/library/std/src/sys/fs/mod.rs b/library/std/src/sys/fs/mod.rs
-index e15841b363d..21d41210017 100644
+index 4f8dccea710..daddcaae142 100644
 --- a/library/std/src/sys/fs/mod.rs
 +++ b/library/std/src/sys/fs/mod.rs
-@@ -47,6 +47,10 @@
+@@ -44,6 +44,10 @@
          mod vexos;
          use vexos as imp;
      }
@@ -200,10 +200,10 @@ index e15841b363d..21d41210017 100644
          use unsupported as imp;
 diff --git a/library/std/src/sys/fs/xous.rs b/library/std/src/sys/fs/xous.rs
 new file mode 100644
-index 00000000000..38e581e7068
+index 00000000000..39c5fad75ff
 --- /dev/null
 +++ b/library/std/src/sys/fs/xous.rs
-@@ -0,0 +1,714 @@
+@@ -0,0 +1,728 @@
 +mod senres;
 +
 +use alloc::str::FromStr;
@@ -221,7 +221,7 @@ index 00000000000..38e581e7068
 +use crate::sys::{unsupported, unsupported_err};
 +use senres::{Senres, SenresMut, Stack};
 +
-+pub use crate::sys::fs::common::{Dir, exists};
++pub use crate::sys::fs::common::Dir;
 +
 +pub struct File {
 +    fd: u16,
@@ -252,6 +252,7 @@ index 00000000000..38e581e7068
 +    append: bool,
 +    truncate: bool,
 +    create_new: bool,
++    pub(super) nofollow: bool,
 +}
 +
 +#[derive(Copy, Clone, Debug, Default)]
@@ -394,11 +395,20 @@ index 00000000000..38e581e7068
 +
 +impl OpenOptions {
 +    pub fn new() -> OpenOptions {
-+        OpenOptions { create_file: false, truncate: false, append: false, create_new: false }
++        OpenOptions {
++            create_file: false,
++            truncate: false,
++            append: false,
++            create_new: false,
++            nofollow: false,
++        }
 +    }
 +
 +    pub fn read(&mut self, _read: bool) {}
 +    pub fn write(&mut self, _write: bool) {}
++    pub fn nofollow(&mut self, nofollow: bool) {
++        self.nofollow = nofollow;
++    }
 +    pub fn append(&mut self, append: bool) {
 +        self.append = append;
 +    }
@@ -833,6 +843,10 @@ index 00000000000..38e581e7068
 +        }
 +    }
 +    rmdir(path)
++}
++
++pub fn exists(_path: &Path) -> io::Result<bool> {
++    unsupported()
 +}
 +
 +pub fn readlink(p: &Path) -> io::Result<PathBuf> {
@@ -1561,7 +1575,7 @@ index 00000000000..6f019b5707d
 +    }
 +}
 diff --git a/library/std/src/sys/path/xous.rs b/library/std/src/sys/path/xous.rs
-index f297576179c..633c8766380 100644
+index 558ad1983e6..0ca747d0784 100644
 --- a/library/std/src/sys/path/xous.rs
 +++ b/library/std/src/sys/path/xous.rs
 @@ -2,10 +2,7 @@
@@ -1584,7 +1598,7 @@ index f297576179c..633c8766380 100644
 -pub const MAIN_SEP: char = '/';
  pub const ALLOWED_SEP: &[char] = &['/', ':'];
  
- /// Make a POSIX path absolute without changing its semantics.
+ #[inline]
 -- 
 2.55.0
 

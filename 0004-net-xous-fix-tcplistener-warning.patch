@@ -1,0 +1,26 @@
+From 3dcc6fd76b45bb36d2ab0a2e9ba2ba87ab65c2f6 Mon Sep 17 00:00:00 2001
+From: Sean Cross <sean@xobs.io>
+Date: Fri, 4 Dec 2026 14:30:04 +0800
+Subject: [PATCH 4/4] net: xous: fix tcplistener warning
+
+Signed-off-by: Sean Cross <sean@xobs.io>
+---
+ library/std/src/sys/net/connection/xous/tcplistener.rs | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/library/std/src/sys/net/connection/xous/tcplistener.rs b/library/std/src/sys/net/connection/xous/tcplistener.rs
+index e0730b2aac6..870b860e3b3 100644
+--- a/library/std/src/sys/net/connection/xous/tcplistener.rs
++++ b/library/std/src/sys/net/connection/xous/tcplistener.rs
+@@ -204,7 +204,7 @@ pub fn ttl(&self) -> io::Result<u32> {
+         .map(|res| res[0] as _)?)
+     }
+ 
+-    pub fn set_hop_limit_v6(&self, hlim: u8) -> io::Result<()> {
++    pub fn set_hop_limit_v6(&self, _hlim: u8) -> io::Result<()> {
+         unimpl!();
+     }
+ 
+-- 
+2.55.0
+
